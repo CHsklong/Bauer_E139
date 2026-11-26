@@ -836,8 +836,7 @@ static void M1_StateRunMeasureFast(void)
     if((g_sMIDCtrl.eState == kMID_Ld) || (g_sMIDCtrl.eState == kMID_Lq) || (g_sMIDCtrl.eState == kMID_Start) || (g_sMIDCtrl.eState == kMID_Rs) || (g_sMIDCtrl.eState == kMID_PwrStgCharact))
     {
         /* Zero position is needed for RL measurement */
-        g_sM1Drive.sFocPMSM.f16PosEl = FRAC16(0.0);
-
+        g_sM1Drive.sFocPMSM.f16PosEl = FRAC16(0.0);           //锁死电角度
         g_sM1Drive.sFocPMSM.sAnglePosEl.fltSin = 0.0F;
         g_sM1Drive.sFocPMSM.sAnglePosEl.fltCos = 1.0F;
     }
@@ -876,7 +875,7 @@ static void M1_StateRunMeasureFast(void)
 		{
 			  g_sM1Drive.sFocPMSM.bCurrentLoopOn = FALSE;
 			  g_sM1Drive.sFocPMSM.sUDQReq.fltQ = 1.5F;
-        g_sM1Drive.sFocPMSM.sUDQReq.fltD = 0.0F;
+                          g_sM1Drive.sFocPMSM.sUDQReq.fltD = 0.0F;
 		}
     /* Perform Voltage control if MID_LD or MID_LQ or START state*/
     else
@@ -1110,11 +1109,6 @@ static void M1_StateRunStartupFast(void)
     case kControlMode_SpeedFOC:
     case kControlMode_PosFOC:
     default:
-
-        /* 该分支原先没有设置角度源：bPosExtOn 一旦为 FALSE，
-           MCS_PMSMFocCtrl() 会取未更新的 f16PosElEst（本工程 BEMF 观测器已被注释），
-           电角度冻结 -> 反 Park 输出固定矢量 -> 速度环/位置环没有转矩。
-           此处与 VoltageFOC / CurrentFOC 保持一致，有传感器时使用编码器角度。 */
         if (g_sM1Drive.sMCATctrl.ui16PospeSensor == MCAT_SENSORED_CTRL)
         {
             g_sM1Drive.sFocPMSM.f16PosElExt = g_sM1Drive.f16PosElFromSensor;

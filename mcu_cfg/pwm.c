@@ -554,7 +554,7 @@ void Recover_all(PWM_Type *pwm_x)
 
 /*==============================================================================
  * E139 抱闸(刹车) PWM ---- OUT0 / PA13
- *   可配置频率/占空比方波(默认 10kHz/50%) 经 Q1(反相) 驱动 Q6(PMOS) 斩波 36V 励磁线圈
+ *   可配置频率/占空比方波(默认 15kHz/20%) 经 Q1(反相) 驱动 Q6(PMOS) 斩波 36V 励磁线圈
  *   用 GPTMR1 通道3 的比较输出，不占用电机 PWM0 通道
  *   松闸时序: 先 PA13 恒高(全压)强励磁 BRAKE_BOOST_MS, 再切到上述 PWM 保持
  *============================================================================*/
@@ -658,7 +658,7 @@ void brake_pwm_init(void)
 {
     brake_engage();                     //启动前抱闸
     
-    brake_pwm_config(BRAKE_PWM_FREQ_HZ, BRAKE_PWM_DUTY_PCT);        //配置 10kHz 频率、50% 占空比的 PWM 波(保持参数)
+    brake_pwm_config(BRAKE_PWM_FREQ_HZ, BRAKE_PWM_DUTY_PCT);        //配置 15kHz 频率、20% 占空比的 PWM 波(保持参数)
 }
 
 #else   /* 其它板型预留刹车 */

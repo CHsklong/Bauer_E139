@@ -118,7 +118,7 @@ static Mot_Param motParam[PARNO_MAX] =
         {58, PROP_TYPE_F4 | PROP_WRITE | PROP_SAVE, {.f4_data = 0}, {.f4_data = 3}, {.f4_data = 1}, (Param_Data *)&motor_run.ramp_type},
         {59, PROP_TYPE_F4 | PROP_WRITE | PROP_SAVE, {.f4_data = 0}, {.f4_data = FLOAT_PLUS_MAX}, {.f4_data = 100}, (Param_Data *)&mot_run_state.ext_move_fast_speed},
         {60, PROP_TYPE_F4 | PROP_WRITE | PROP_SAVE, {.f4_data = 0}, {.f4_data = FLOAT_PLUS_MAX}, {.f4_data = 50}, (Param_Data *)&mot_ext_pos_ctrl_st.encoder_diameter_mm},
-        {61, PROP_TYPE_F4 | PROP_WRITE | PROP_SAVE, {.f4_data = 0}, {.f4_data = FLOAT_PLUS_MAX}, {.f4_data = 500}, (Param_Data *)&&mot_ext_pos_ctrl_st.motor_encoder_10mm},
+        {61, PROP_TYPE_F4 | PROP_WRITE | PROP_SAVE, {.f4_data = 0}, {.f4_data = FLOAT_PLUS_MAX}, {.f4_data = 500}, (Param_Data *)&mot_ext_pos_ctrl_st.motor_encoder_10mm},
         {62, PROP_TYPE_F4 | PROP_WRITE | PROP_SAVE, {.f4_data = 0}, {.f4_data = FLOAT_PLUS_MAX}, {.f4_data = 10}, (Param_Data *)&mot_run_state.ext_move_slow_speed},
         {63, PROP_TYPE_F4 | PROP_WRITE | PROP_SAVE, {.f4_data = 0}, {.f4_data = FLOAT_PLUS_MAX}, {.f4_data = 0}, (Param_Data *)&mot_run_state.pos_buf_clib_scale},	
 	

@@ -146,6 +146,8 @@ typedef struct Mot_Run_State_Tag
   int16_t deno2;
   uint8_t zero_flag;
   uint8_t arr_pos_flag;
+  uint8_t brake_on_arrive;   // 
+  uint8_t open_by_sensor;    // 打开命令: 由 IN_INPUT1=0(到达打开位置)判定到位
   uint8_t change_pid_flag;
   uint32_t change_pid_begin_tick;
   uint8_t torque_check_over_spd_send_flag;

@@ -9,6 +9,7 @@
 #include "machine.h"
 #include "mcdrv.h"
 #include "pwm.h"
+#include "work_io.h"
 //--------------auto report manage-----------------------------
 
 #ifdef WIRE_MOTOR_FUN //��˿���ܴ���   
@@ -327,11 +328,30 @@ void reportTask(void)
 		mot_run_state.report_type = 0;
 	}
 
-	if (mot_run_state.target_pos_offset != 0)
+	if (mot_run_state.open_by_sensor)
+	{
+		// 打开命令专用到位判定: IN_INPUT1=0 表示到达打开位置(其余位置均为 1)
+		// 用电平判断而非边沿: 上电时若已在打开位也能正确判到位
+		if (work_input_get_state(IN_INPUT1) == 0U)
+		{
+			moveStop(false);   // 停在打开位置, 位置环保持, 不改写零点
+			mot_run_state.open_by_sensor = 0;
+			mot_run_state.target_pos_offset = 0;
+			mot_run_state.target_pos_ack_flag = 0;
+			mot_run_state.arr_pos_flag = 1;   // 0x71 data[3] bit0 回报到位
+			/* 到位抱闸: brakeManual(0) 会清掉挂起的松闸强励磁序列, 否则 1s 后刹车会被重新松开 */
+			if (mot_run_state.brake_on_arrive)
+			{
+				mot_run_state.brake_on_arrive = 0;
+				brakeManual(0U, 0U, 0U);
+			}
+		}
+	}
+	else if (mot_run_state.target_pos_offset != 0)             //阈值非0
 	{
 		uint8_t flag = 0;
 		uint32_t curTicks = getTicks();
-		if (fabs(getCurPos() - mot_run_state.posReq) < mot_run_state.target_pos_offset)
+		if (fabs(getCurPos() - mot_run_state.posReq) < mot_run_state.target_pos_offset)   //位置误差
 		{
 
 			mot_run_state.move_pos_dis = ((curTicks >= mot_run_state.move_pos_begin) ? (curTicks - mot_run_state.move_pos_begin) : (0xffffffff - mot_run_state.move_pos_begin + curTicks));
@@ -358,9 +378,16 @@ void reportTask(void)
 		{
 			if (mot_run_state.target_pos_ack_flag)
 				reportAck();
-			mot_run_state.arr_pos_flag = 1;
+			moveStop(false);   // 到位即停位置环, 避免抱闸后仍持续推导致憋电流/过载
+			mot_run_state.arr_pos_flag = 1;   // moveStop 会清 arr_pos_flag, 必须后置
 			mot_run_state.target_pos_ack_flag = 0;
 			mot_run_state.target_pos_offset = 0;
+			/* 到位后抱闸: 保持使能与位置闭环, 并由 brakeManual(0) 取消未完成的松闸时序 */
+			if (mot_run_state.brake_on_arrive)
+			{
+				mot_run_state.brake_on_arrive = 0;
+				brakeManual(0U, 0U, 0U);
+			}
 		}
 	}
 

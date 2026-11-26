@@ -124,8 +124,8 @@ void pwm_init(void) ;
 
 
 /* 刹车 */
-#define BRAKE_PWM_FREQ_HZ       (10000U)                    /* 默认保持频率 10kHz */
-#define BRAKE_PWM_DUTY_PCT      (20U)                       /* 默认保持占空比 50% */
+#define BRAKE_PWM_FREQ_HZ       (15000U)                    /* 默认保持频率 15kHz */
+#define BRAKE_PWM_DUTY_PCT      (20U)                       /* 默认保持占空比 20% */
 #define BRAKE_BOOST_MS          (1000U)                     /* 松闸前全压强励磁持续时间(ms) */
 void brake_pwm_init(void);                                  /* 初始化PWM, 默认抱闸 */
 void brake_pwm_config(uint32_t freq_hz, uint8_t duty_pct);  /* 配置PWM频率/占空比 */

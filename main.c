@@ -25,6 +25,10 @@ void hq_can_encrypt_test(void)
     can_decrypt_data(1,en_data,data) ;
     en_data[0] = 0 ;
 }*/
+
+volatile uint8_t g_input1_state;
+volatile uint8_t g_input2_state;
+volatile uint8_t g_input3_state;
 int main(void)
 {
   //  static uint32_t CSR_reg;
@@ -49,7 +53,6 @@ int main(void)
     board_timer_create(1, board_ms_loop);
     #if(BOARD_TYPE == BOARD_E884)
     servo_ext_pos_ctrl_init() ;
-   
     #endif
     while (1)
     {
@@ -60,6 +63,9 @@ int main(void)
         easyCanProc1();
         motRunSM(MOT_MSG_NONE, NULL);
         MainTask1ms();
+        g_input1_state = work_input_get_state(IN_INPUT1);
+        g_input2_state = work_input_get_state(IN_INPUT2);
+        g_input3_state = work_input_get_state(IN_INPUT3);
     }
     return 0;
 }

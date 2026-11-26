@@ -53,7 +53,7 @@ static void SM_StateRunSlow(sm_app_ctrl_t *psAppCtrl);
 ******************************************************************************/
 
 /*! @brief State machine function field - fast */
-const pfcn_void_psm g_SM_STATE_TABLE_FAST[4] = {SM_StateFaultFast, SM_StateInitFast, SM_StateStopFast, SM_StateRunFast};
+const pfcn_void_psm g_SM_STATE_TABLE_FAST[4] = {SM_StateFaultFast, SM_StateInitFast, SM_StateStopFast, SM_StateRunFast};  //第一层状态机
 
 /*! @brief State machine function field - slow */
 const pfcn_void_psm g_SM_STATE_TABLE_SLOW[4] = {SM_StateFaultSlow, SM_StateInitSlow, SM_StateStopSlow, SM_StateRunSlow};

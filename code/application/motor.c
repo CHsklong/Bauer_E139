@@ -195,6 +195,8 @@ void movePos(float fPos, float fSpd, float fTorq)
 	mot_run_state.speedReq = g_sM1Drive.sPosCtrl.fltSpeedLimit;
 	mot_run_state.torqueReq = g_sM1Drive.fltInom;
 	mot_run_state.arr_pos_flag = 0;
+	mot_run_state.brake_on_arrive = 0;   // 新位置命令清除上一次未消费的到位抱闸请求
+	mot_run_state.open_by_sensor = 0;    // 新位置命令清除上一次未消费的传感器打开到位等待
 }
 void moveSRampPos(float fPos, float fSpd, float fTorq)
 {
@@ -221,6 +223,7 @@ void moveSRampPos(float fPos, float fSpd, float fTorq)
 	mot_run_state.speedReq = g_sM1Drive.sPosCtrl.fltSpeedLimit;
 	mot_run_state.torqueReq = g_sM1Drive.fltInom;
 	mot_run_state.arr_pos_flag = 0;
+	mot_run_state.open_by_sensor = 0;
 }
 void motor_update_speed(float fSpd) // 速度模式和位置模式下 实时更新速度
 {
@@ -317,7 +320,7 @@ void motSysParamApply(void)
 		for (int i = 0; i < over_load_groups; i++)
 		{
 
-			motor.over_load_thresshold[i] = motor.Iph_nom * (1 + (i + 1) * motor.dis_over_load);
+			motor.over_load_thresshold[i] = motor.Iph_nom * (1 + (i + 1) * motor.dis_over_load);     
 		}
 	}
 	motWorkParamApply();
@@ -336,6 +339,7 @@ void motHalfCurrentLock(void)
 void moveStop(uint8_t emerg)
 {
 	mot_run_state.stop_flag = 1;
+	mot_run_state.open_by_sensor = 0;   // 任何停止都取消传感器打开到位等待
 	if (emerg)
 	{
 		M1_SetSpeed(0.0);
@@ -1073,7 +1077,7 @@ void brake_seq_tick(void)
     {
         if (expireTicks(s_brake_boost_tick, BRAKE_BOOST_MS))        //判断a时刻到现在有没有BRAKE_BOOST_MS，有则进行下一步
         {
-            brake_pwm_config(s_brake_hold_freq, s_brake_hold_duty); /* 配置保持 PWM(默认 10kHz/50%) */
+            brake_pwm_config(s_brake_hold_freq, s_brake_hold_duty); /* 配置保持 PWM(默认 15kHz/20%) */
             brake_release();                                       /* 切 GPTMR 输出, 进入保持(打开刹车) */
             s_brake_seq = BRAKE_SEQ_IDLE;
         }
@@ -1130,7 +1134,7 @@ void brakeManual(uint8_t release, uint8_t duty_pct, uint8_t freq_khz)
         }
         brake_open_seq(freq, duty); /* 松闸: 强励磁 1s -> freq/duty% 保持 */
     } else {
-        brake_engage();             /* 抱闸: 立即失电锁定(占空比/频率无意义) */
+        brake_engage();             /* 抱闸 */
     }
 #else
     (void)release;
@@ -1904,7 +1908,7 @@ uint8_t motGetMovePosArrFlag(void)
 void motEncCalibrate(void)
 {
 #if (BOARD_TYPE == BOARD_E145) || (BOARD_TYPE == BOARD_E139)
-	g_sMID.sMIDEnc.fltIdReqOpenLoop = M1_I_PH_NOM * 0.3f;
+	g_sMID.sMIDEnc.fltIdReqOpenLoop = M1_I_PH_NOM * 0.5f;
 	//	g_sMID.sMIDEnc.ui8Pp = M1_MOTOR_PP;
 	g_sMID.sMIDEnc.ui8Pp = motor.pp;
 	g_sMID.eMeasurementType = kMID_EncSensors;

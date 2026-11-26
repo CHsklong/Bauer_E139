@@ -592,7 +592,7 @@ void can_packet_parse(uint8_t data[8],uint32_t canid,uint8_t len,uint8_t can_typ
 			break;
 
 		case CMD_BRAKE_SWITCH: // 刹车开关 0x43
-			// 帧格式: data[0]=0x43, data[1]=Motor_ID, data[2]: 1=打开，0=关闭; data[3]=保持占空比%(可选,缺省50); data[4]=频率kHz(可选,1~20,缺省10)
+			// 帧格式: data[0]=0x43, data[1]=Motor_ID, data[2]: 1=打开，0=关闭; data[3]=保持占空比%(可选,缺省20); data[4]=频率kHz(可选,1~20,缺省15)
 			// Motor_ID 已由 can_packet_parse 的 data[1]!=mot_id 过滤; 0xff 为广播
 			if (len < 3)
 				break;            // 短帧忽略，避免读到无效的 data[2]
@@ -604,6 +604,84 @@ void can_packet_parse(uint8_t data[8],uint32_t canid,uint8_t len,uint8_t can_typ
 #if (BOARD_TYPE == BOARD_E139)
 			brakeManual(data[2], ((len >= 4 && data[3] != 0U) ? data[3] : BRAKE_PWM_DUTY_PCT), ((len >= 5 && data[4] != 0U) ? data[4] : 0U));   // 1->松闸(duty/freq保持) 0->抱闸(关闭刹车)，并取消排队中的启停时序
 #endif
+			break;
+
+		case CMD_STEP_FWD:
+		case CMD_STEP_REV:
+			// 每触发一次, 相对当前位置步进指定角度. 松闸由 enableMotor 自动完成, 到位后抱闸
+			if (allow_run == 0)
+			{
+				alertPush(ALT_MOT_NO_BIND, 0);
+				break;
+			}
+			if (servo_get_ctrl_enable(can_type) == 0) //外部控制时不能操作
+			  break;
+#ifdef SYNC_MOTOR_FUN
+			Servo_PID_Change(PID_NOMAL);
+#endif
+			parI32 = (len >= 8) ? GET_DWORD(data[4], data[5], data[6], data[7]) : 0;
+			parU16 = (uint16_t)((len >= 4) ? GET_WORD(data[2], data[3]) : 0U);
+			motMsgParam.motMove.pos = (float)(data[0] == CMD_STEP_FWD ? 1 : -1) *
+			                          ((parI32 != 0) ? ((float)parI32 / STEP_ANGLE_SCALE) : STEP_DEG_DEFAULT);
+			/* 到位阈值: 原 |角度|/4 在大角度时过大(300° -> 75°), 会提前 1/4 行程抱闸; 钳到 [0.2°, 1°] */
+			mot_run_state.target_pos_offset = fabsf(motMsgParam.motMove.pos) / 4.0f;
+			if (mot_run_state.target_pos_offset > 1.0f)
+				mot_run_state.target_pos_offset = 1.0f;
+			else if (mot_run_state.target_pos_offset < 0.2f)
+				mot_run_state.target_pos_offset = 0.2f;
+			motMsgParam.motMove.speed = MLIB_Abs_FLT(spdOut2In(MOT_MSG_MOVE_POS,
+			                            (float)((parU16 != 0U) ? parU16 : STEP_SPD_CMD)));
+			motMsgParam.motMove.torque = -1;
+			motRunSM(MOT_MSG_MOVE_POS, &motMsgParam);
+			mot_run_state.brake_on_arrive = 1;   // 须在 motRunSM 之后置位(movePos 会清零该标志)
+			break;
+
+		case CMD_OPEN:
+			// 打开: 相对当前位置正向走 OPEN_CLOSE_POS, 松闸由 enableMotor 自动完成
+			// 到位判定: IN_INPUT1 由 1 跳变为 0(只有到达打开位置才为 0), 不依赖编码器位置阈值
+			// 帧: data[0]=0x46, data[1]=电机ID, data[2..3]=速度(可选, 缺省 OPEN_CLOSE_SPD)
+			if (allow_run == 0)
+			{
+				alertPush(ALT_MOT_NO_BIND, 0);
+				break;
+			}
+			if (servo_get_ctrl_enable(can_type) == 0)
+			  break;
+#ifdef SYNC_MOTOR_FUN
+			Servo_PID_Change(PID_NOMAL);
+#endif
+			parU16 = (uint16_t)((len >= 4) ? GET_WORD(data[2], data[3]) : 0U);
+			motMsgParam.motMove.pos = posOut2In((float)OPEN_CLOSE_POS);
+			mot_run_state.target_pos_offset = 0;   // 关闭编码器到位阈值, 交给 IN_INPUT1=0 判定
+			motMsgParam.motMove.speed = MLIB_Abs_FLT(spdOut2In(MOT_MSG_MOVE_POS,
+			                            (float)((parU16 != 0U) ? parU16 : OPEN_CLOSE_SPD)));
+			motMsgParam.motMove.torque = -1;
+			motRunSM(MOT_MSG_MOVE_POS, &motMsgParam);
+			mot_run_state.brake_on_arrive = 1;   // 须在 motRunSM 之后置位(movePos 会清零该标志)
+			mot_run_state.open_by_sensor = 1;    // 须在 motRunSM 之后置位, 由 reportTask() 消费
+			break;
+
+		case CMD_CLOSE:
+			// 闭合: 相对当前位置反向走固定行程 -OPEN_CLOSE_POS, 松闸由 enableMotor 自动完成, 到位后抱闸
+			// 帧: data[0]=0x47, data[1]=电机ID, data[2..3]=速度(可选, 缺省 OPEN_CLOSE_SPD)
+			if (allow_run == 0)
+			{
+				alertPush(ALT_MOT_NO_BIND, 0);
+				break;
+			}
+			if (servo_get_ctrl_enable(can_type) == 0)
+			  break;
+#ifdef SYNC_MOTOR_FUN
+			Servo_PID_Change(PID_NOMAL);
+#endif
+			parU16 = (uint16_t)((len >= 4) ? GET_WORD(data[2], data[3]) : 0U);
+			motMsgParam.motMove.pos = posOut2In((float)-OPEN_CLOSE_POS);
+			mot_run_state.target_pos_offset = ARR_BRAKE_OFFSET;
+			motMsgParam.motMove.speed = MLIB_Abs_FLT(spdOut2In(MOT_MSG_MOVE_POS,
+			                            (float)((parU16 != 0U) ? parU16 : OPEN_CLOSE_SPD)));
+			motMsgParam.motMove.torque = -1;
+			motRunSM(MOT_MSG_MOVE_POS, &motMsgParam);
+			mot_run_state.brake_on_arrive = 1;   // 须在 motRunSM 之后置位(movePos 会清零该标志)
 			break;
 
 #if 0
@@ -637,8 +715,44 @@ void can_packet_parse(uint8_t data[8],uint32_t canid,uint8_t len,uint8_t can_typ
                         mot_run_state.speedReq = motMsgParam.motMove.speed ;
 			motMsgParam.motMove.torque = MLIB_Abs_FLT(torqOut2In(parI16[0]));
 			motRunSM(MOT_MSG_MOVE_SPD, &motMsgParam);
+			{
+				float torqPct = MLIB_Abs_FLT((float)parI16[0]) / 1000.0f;
+				if (torqPct > 1.0f)
+					torqPct = 1.0f;
+				g_sM1Drive.sSpeed.fltIqLimit = torqPct * SPD_IQ_MAX_A;
+				mot_run_state.torqueReq = g_sM1Drive.sSpeed.fltIqLimit;
+			}
 #endif
 			break;
+		case CMD_MOVE_SPD_FREE: 
+								
+			if (allow_run == 0)
+			{
+				alertPush(ALT_MOT_NO_BIND, 0);
+				break;
+			}
+			if (servo_get_ctrl_enable(can_type) == 0)
+				break;
+#ifdef SYNC_MOTOR_FUN
+			Servo_PID_Change(PID_NOMAL);
+#endif
+			parI16[0] = GET_WORD(data[2], data[3]);   // 力矩百分比: 0=不限流, 非0按比例限流
+			parI32 = GET_DWORD(data[4], data[5], data[6], data[7]);
+			motMsgParam.motMove.speed = spdOut2In(MOT_MSG_MOVE_SPD, parI32);
+			mot_run_state.speedReq = motMsgParam.motMove.speed;
+			motMsgParam.motMove.torque = -1;   // 负值: moveSpd 内设 fltIqLimit=FLOAT_PLUS_MAX, 不限流
+			motRunSM(MOT_MSG_MOVE_SPD, &motMsgParam);
+			/* data[2..3] 非0时按百分比覆写限流(1000=SPD_IQ_MAX_A 5.2A); 为0时保持不限流(兼容原帧) */
+			if (parI16[0] != 0)
+			{
+				float torqPct = MLIB_Abs_FLT((float)parI16[0]) / 1000.0f;
+				if (torqPct > 1.0f)
+					torqPct = 1.0f;
+				g_sM1Drive.sSpeed.fltIqLimit = torqPct * SPD_IQ_MAX_A;
+				mot_run_state.torqueReq = g_sM1Drive.sSpeed.fltIqLimit;
+			}
+			break;
+
 		case CMD_SCALAR_CTRL:
                         if(servo_get_ctrl_enable(can_type) ==0) //外部控制时不能操作
                           break;
@@ -1388,7 +1502,7 @@ void can_packet_parse(uint8_t data[8],uint32_t canid,uint8_t len,uint8_t can_typ
 		case CMD_PROG_START: // enter upgrade mode
 			parU16 = GET_WORD(data[4], data[5]);
 			if (parU16 == DEVICE_ID || parU16 == 0xA5A5)
-			{
+			{   
 				enableMotor(false);
 				hal_delayms(50);
 				hal_set_dev_id(data[1]);

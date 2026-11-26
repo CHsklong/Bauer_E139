@@ -34,6 +34,7 @@ typedef struct {
 #define CMD_CLIB_ZERO           (0x09)   // motor calibration
 #define CMD_MOVE_POS            (0x0a)   // move to inc postion in position mode
 #define CMD_MOVE_SPD            (0x0b)   // move in speed mode
+#define SPD_IQ_MAX_A            (5.2f)   // 主罗拉电机0x0B速度模式最大电流(A)
 #define CMD_MOVE_TORQ           (0x0c)   // move in torque mode
 #define CMD_MOVE_POS_ACK        (0x8a)   // 
 #define CMD_MOVE_TORQ_CHANGE    (0x8C)   // 
@@ -43,6 +44,17 @@ typedef struct {
 #define CMD_MOVE_POS_SPD        (0x0e)   // move in position mode with limit speed.
 #define CMD_STOP                (0x11)   // stop move.
 #define CMD_BRAKE_SWITCH        (0x43)   // 刹车开关: data[1]=Motor_ID, data[2]: 1=打开(松闸,电机可动) 0=关闭(抱闸,电机锁定)
+#define CMD_STEP_FWD            (0x44)   // 正转步进: 每发一次相对当前位置正转, 步进角由 data[4..7] 指定; 松闸由 enableMotor 自动完成, 到位后抱闸
+#define CMD_STEP_REV            (0x45)   // 反转步进: 每发一次相对当前位置反转, 步进角由 data[4..7] 指定; 松闸由 enableMotor 自动完成, 到位后抱闸
+#define CMD_OPEN                (0x46)   // 打开: 正向走 OPEN_CLOSE_POS, 到位由 IN_INPUT1=0(打开位置传感器)判定, 到位后停转抱闸
+#define CMD_CLOSE               (0x47)   // 闭合: 固定反向走 -OPEN_CLOSE_POS, 到位由编码器阈值判定, 到位后抱闸
+#define CMD_MOVE_SPD_FREE       (0x48)   // 速度模式(力矩可调): data[4..7]=速度(int32, 1单位=0.1rpm, 负值=反转); data[2..3]=力矩(0=不限流兼容原帧, 1000=SPD_IQ_MAX_A 5.2A)
+#define STEP_DEG_DEFAULT        (30.0f)  // 缺省步进角度(度) = PI/6, 角度字段为0或短帧时使用
+#define STEP_ANGLE_SCALE        (100.0f) // 角度字段单位: 0.01度, 例如填3000表示30.00度
+#define STEP_SPD_CMD            (592U)   // 缺省步进速度(命令单位): 位置模式 1单位=1rpm, 即592rpm; 可由 data[2..3] 覆盖
+#define OPEN_CLOSE_POS          (356096L)// 开合行程(位置命令单位) = 0x00056F00, 对应 21.734375 圈
+#define OPEN_CLOSE_SPD          (592U)   // 开合速度(命令单位) = 592rpm
+#define ARR_BRAKE_OFFSET        (1.0f)   // 闭合编码器到位阈值(内部度): 配合到位 moveStop, 避免提前 40° 停
 #define CMD_WR_PARAM_LIM        (0x12)   // set limit parameter
 #define CMD_AUTO_ANSWER         (0x13)   // auto response state and alert
 #define CMD_MOVE_POS_ACK_REPORT (0x15)
